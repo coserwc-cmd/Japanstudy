@@ -78,3 +78,47 @@ export function selectWordEntries(pool, count, {attempts = [], recentQuestions =
 export function selectPracticeQuestions(pool, count, {attempts = [], recentQuestions = [], random = Math.random} = {}) {
   return select(questionGroups(pool, attempts, recentQuestions), count, random);
 }
+
+/** All counts come from the same answer ledger used by sync and mistake review. */
+export function getCourseCoverage(pool, attempts = []) {
+  const points = new Map();
+  const groups = questionGroups(pool, attempts);
+  for (const group of groups) {
+    const point = group.item.point;
+    if (!points.has(point)) points.set(point, {point, seen:0, total:0});
+    const progress = points.get(point);
+    progress.total++;
+    if (group.seen) progress.seen++;
+  }
+  return {...coverage(groups), points:[...points.values()]};
+}
+
+/** Choose unseen questions first, spreading each round across grammar points. */
+export function selectCourseQuestions(pool, count, {attempts = [], recentQuestions = []} = {}) {
+  const groups = questionGroups(pool, attempts, recentQuestions);
+  const chosen = [];
+  const used = new Map();
+  const limit = Math.max(0, Math.min(groups.length, Math.floor(Number(count) || 0)));
+  for (const seen of [false, true]) {
+    const tier = groups.filter(group => group.seen === seen);
+    // Within a point, defer recent or interrupted questions and rotate older ones.
+    const ranked = select(tier, tier.length, Math.random);
+    const buckets = new Map();
+    for (const question of ranked) {
+      if (!buckets.has(question.point)) buckets.set(question.point, []);
+      buckets.get(question.point).push(question);
+    }
+    while (buckets.size && chosen.length < limit) {
+      const points = [...buckets.keys()];
+      const lowest = Math.min(...points.map(point => used.get(point) || 0));
+      const eligible = points.filter(point => (used.get(point) || 0) === lowest);
+      const point = eligible[Math.floor(Math.random() * eligible.length)];
+      const questions = buckets.get(point);
+      chosen.push(questions.shift());
+      used.set(point, lowest + 1);
+      if (!questions.length) buckets.delete(point);
+    }
+    if (chosen.length === limit) break;
+  }
+  return chosen;
+}
