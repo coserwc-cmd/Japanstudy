@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {emptyState,recordAttempt,setStarred,STORAGE_KEY} from '../assets/core.js';
 import {createCloudSync,AUTH_KEY,accountKey,normalizeCode,codeCredentials} from '../assets/cloud-sync.js';
 import {toSyncDocument} from '../assets/sync-model.js';
+import {LEARNED_N3} from '../assets/learned-n3.js';
+import {getCourseCoverage,selectCourseQuestions} from '../assets/practice-selection.js';
 
 const q={id:'cloud-example',kind:'input',subject:'verb',level:'N4',prompt:'書くの可能形',answer:'書ける',explanation:'く→ける'};
 const memory=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};};
@@ -93,6 +95,25 @@ await test('An answer made during upload is retained and uploaded before synced 
   assert.equal([...server.rows.values()][0].document.attempts.length,2);
   assert.equal(a.cloud.getStatus().phase,'synced');
  }finally{a.cloud.dispose();}
+});
+await test('Course coverage, individual explanations and reviews travel through the existing sync client',async()=>{
+ const server=backend(), phone=device(server), tablet=device(server);
+ const question=LEARNED_N3[0], wrong=question.options.find(a=>a!==question.answer);
+ try {
+  recordAttempt(phone.state,question,wrong,'phone',100);
+  const code=await phone.cloud.create();
+  await tablet.cloud.join(code);
+  const item=tablet.state.mistakes[question.id];
+  assert.equal(item.question.distractorExplanations[wrong],question.distractorExplanations[wrong]);
+  assert.equal(item.lastAnswer,wrong);
+  assert.equal(getCourseCoverage(LEARNED_N3,tablet.state.attempts).seen,1);
+  assert(selectCourseQuestions(LEARNED_N3,20,tablet.state).every(q=>q.id!==question.id));
+  for (const time of [200,300]) recordAttempt(tablet.state,item.question,question.answer,'review-'+time,time);
+  await tablet.cloud.syncNow();
+  await phone.cloud.syncNow();
+  assert.equal(phone.state.mistakes[question.id].correctStreak,2);
+  assert.equal(getCourseCoverage(LEARNED_N3,phone.state.attempts).points.find(p=>p.point===question.point).seen,1);
+ } finally {phone.cloud.dispose();tablet.cloud.dispose();}
 });
 await test('Changes to the local state while signing in are not replaced by a stale snapshot',async()=>{
  const server=backend(),a=device(server);

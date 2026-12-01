@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import {emptyState, recordAttempt} from '../assets/core.js';
+import {emptyState, recordAttempt, validateQuestion} from '../assets/core.js';
 import {mergeStates, toSyncDocument} from '../assets/sync-model.js';
-import {getWordCoverage, selectWordEntries, getQuestionCoverage, selectPracticeQuestions} from '../assets/practice-selection.js';
+import {LEARNED_N3} from '../assets/learned-n3.js';
+import {getWordCoverage, selectWordEntries, getQuestionCoverage, selectPracticeQuestions, getCourseCoverage, selectCourseQuestions} from '../assets/practice-selection.js';
 
 const poolOf = (count, level='N3') => Array.from({length:count}, (_, i) => ({
   entry:{id:`v-${level.toLowerCase()}-${String(i + 1).padStart(2, '0')}`, level, word:`語${level}${i}`, reading:`よみ${i}`},
@@ -129,6 +130,32 @@ test('Exhausted grammar questions rotate by latest attempt and defer the previou
   assert.deepEqual(selectPracticeQuestions(pool,0),[]);
   assert.deepEqual(getQuestionCoverage([],attempts),{total:0,seen:0,unseen:0});
   assert.equal(JSON.stringify({pool,attempts}),before);
+});
+
+test('Learned N3 course has complete questions, stable unique IDs and feedback for every choice', () => {
+  const required = 'ところ、について、気味、うちに、おかげ、ように、ような、ものだから、わけにはいかない、最中、に比べて、も～ば～も、だらけ、かけ、がする、によると、によれば、ということだ、くらい、ほど、たびに、がる、というと、といえば、をはじめ（として）、っぽい、うえに、わけがない'.split('、');
+  const {points} = getCourseCoverage(LEARNED_N3, []);
+  for (const name of required) assert(points.some(p => p.point === name && p.total >= 20), name);
+  assert.equal(new Set(LEARNED_N3.map(q => q.id)).size, LEARNED_N3.length);
+  assert.equal(new Set(LEARNED_N3.map(q => q.prompt)).size, LEARNED_N3.length);
+  for (const q of LEARNED_N3) {
+    validateQuestion(q);
+    assert.equal(q.options.length,4);
+    if (q.prompt.includes('（　）')) assert(q.example.includes(q.answer) && !q.example.includes('（　）'), q.id);
+    for (const wrong of q.options.filter(a => a !== q.answer)) assert(q.distractorExplanations[wrong]?.trim(), q.id);
+  }
+});
+
+test('A daily set mixes points and uses remaining unseen questions even after an interrupted set', () => {
+  const points = new Set(LEARNED_N3.map(q => q.point));
+  const full = selectCourseQuestions(LEARNED_N3, points.size);
+  assert.equal(new Set(full.map(q => q.point)).size, points.size);
+  const unseen = full[0];
+  const attempts = LEARNED_N3.filter(q => q !== unseen).map(q => ({questionId:q.id,time:10}));
+  const mixed = selectCourseQuestions(LEARNED_N3, 10, {attempts,recentQuestions:full});
+  assert.equal(mixed[0].id, unseen.id);
+  assert.equal(new Set(mixed.map(q => q.id)).size, 10);
+  assert.equal(new Set(mixed.map(q => q.point)).size, 10);
 });
 
 console.log(`\n${checks} practice-selection checks passed.`);
