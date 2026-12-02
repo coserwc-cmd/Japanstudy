@@ -1,4 +1,4 @@
-const CACHE = 'hiyori-static-v7';
+const CACHE = 'hiyori-static-v8';
 const OFFICIAL_CACHE = 'hiyori-official-v1';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
@@ -8,6 +8,10 @@ const FILES = [
   './assets/grammar-n3-extra.js', './assets/grammar-basic-extra.js',
   './assets/practice-selection.js', './assets/word-questions.js',
   './assets/learned-n3.js', './assets/learned-n3-data.js',
+  './assets/learned-n3-11.js', './assets/learned-n3-12.js',
+  './assets/learned-n3-13.js', './assets/learned-n3-14.js',
+  './assets/learned-n3-15.js', './assets/learned-n3-16.js',
+  './assets/learned-n3-17.js', './assets/learned-n3-18.js',
   './assets/exam-written.js', './assets/exam-listening.js',
   './assets/official-banks.js', './assets/official-player.js',
   './assets/official-media.js',

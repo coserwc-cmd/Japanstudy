@@ -133,7 +133,9 @@ test('Exhausted grammar questions rotate by latest attempt and defer the previou
 });
 
 test('Learned N3 course has complete questions, stable unique IDs and feedback for every choice', () => {
-  const required = 'ところ、について、気味、うちに、おかげ、ように、ような、ものだから、わけにはいかない、最中、に比べて、も～ば～も、だらけ、かけ、がする、によると、によれば、ということだ、くらい、ほど、たびに、がる、というと、といえば、をはじめ（として）、っぽい、うえに、わけがない'.split('、');
+  const required = 'ところ、について、気味、うちに、おかげ、ように、ような、ものだから、わけにはいかない、最中、に比べて、も～ば～も、だらけ、かけ、がする、によると、によれば、ということだ、くらい、ほど、たびに、がる、というと、といえば、をはじめ（として）、っぽい、うえに、わけがない'.split('、').concat(
+    'ことになっている、次第、において、における、として、としても、たとえ～ても、にとって、さえ～ば、まい、ことはない、しかない、代わりに、に代わって、から～にかけて、恐れがある、がちだ、て以来、とともに、に伴って、せいで、ばかりに、ところに／を、たとたん、につれて、に従って、一方だ'.split('、')
+  );
   const {points} = getCourseCoverage(LEARNED_N3, []);
   for (const name of required) assert(points.some(p => p.point === name && p.total >= 20), name);
   assert.equal(new Set(LEARNED_N3.map(q => q.id)).size, LEARNED_N3.length);
@@ -144,6 +146,24 @@ test('Learned N3 course has complete questions, stable unique IDs and feedback f
     if (q.prompt.includes('（　）')) assert(q.example.includes(q.answer) && !q.example.includes('（　）'), q.id);
     for (const wrong of q.options.filter(a => a !== q.answer)) assert(q.distractorExplanations[wrong]?.trim(), q.id);
   }
+});
+
+test('A synced ledger from the original 28 points keeps its coverage when new lessons arrive', () => {
+  const previous = emptyState();
+  for (let point = 1; point <= 28; point++) {
+    for (let item = 1; item <= 20; item++) {
+      const id = `ln3-${String(point).padStart(2, '0')}-${String(item).padStart(2, '0')}`;
+      const q = LEARNED_N3.find(q => q.id === id);
+      assert(q, `Missing original question ${id}`);
+      recordAttempt(previous, q, q.answer, 'original-course', 1000);
+    }
+  }
+  const merged = mergeStates(emptyState(), toSyncDocument(previous));
+  const coverage = getCourseCoverage(LEARNED_N3, merged.attempts);
+  assert.equal(coverage.seen, 560);
+  const next = selectCourseQuestions(LEARNED_N3, 20, {attempts:merged.attempts});
+  assert.equal(next.length, 20);
+  assert(next.every(q => !previous.attempts.some(a => a.questionId === q.id)));
 });
 
 test('A daily set mixes points and uses remaining unseen questions even after an interrupted set', () => {
