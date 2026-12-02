@@ -26,14 +26,15 @@ test('Consecutive completed lessons visit new words before repeating correct or 
   assert.deepEqual(getWordCoverage(pool, state.attempts), {total:30, seen:10, unseen:20});
 });
 
-test('Reading, meaning and input share coverage; legacy records work without counting unrelated IDs', () => {
+test('Reading, spelling, meaning and input share word coverage, including legacy records', () => {
   const pool=poolOf(4);
   const attempts=['reading','meaning','input'].map((format, i) => attempted(pool[0], i, format));
+  attempts.push(attempted(pool[2], 5, 'spelling'));
   attempts.push({id:`legacy:session:${question(pool[1], 'meaning').id}`, time:9});
   attempts.push({questionId:`official-${question(pool[2]).id}`, time:10});
   attempts.push({questionId:pool[3].entry.id+'-grammar', time:10});
-  assert.deepEqual(getWordCoverage(pool, attempts), {total:4, seen:2, unseen:2});
-  assert.deepEqual(ids(selectWordEntries(pool, 2, {attempts, random:sameOrder})), ids(pool.slice(2)));
+  assert.deepEqual(getWordCoverage(pool, attempts), {total:4, seen:3, unseen:1});
+  assert.deepEqual(ids(selectWordEntries(pool, 1, {attempts, random:sameOrder})), ids(pool.slice(3)));
 });
 
 test('An exhausted pool rotates by the latest attempt time, independent of ledger arrival order', () => {

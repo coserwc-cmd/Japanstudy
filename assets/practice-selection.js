@@ -1,6 +1,6 @@
 // Selection uses the existing answer ledger, so it also follows synced
 // progress. Different word-question formats are one word, not fresh material.
-const formats = ['input', 'reading', 'meaning'];
+const formats = ['input', 'reading', 'meaning', 'spelling'];
 const wordKey = entry => `${entry.word.normalize('NFKC')}\u0000${entry.reading.normalize('NFKC')}`;
 
 function wordGroups(pool, attempts, recentQuestions = []) {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {VOCAB,KANJI} from '../assets/word-data.js';
 import {GRAMMAR} from '../assets/grammar-data.js';
-import {wordQuestion,hasKanji} from '../assets/word-questions.js';
+import {wordQuestion,hasKanji,supportsN3WordPractice} from '../assets/word-questions.js';
+import {N3_WORD_FORMS} from '../assets/n3-word-forms.js';
 import {normalize,validateQuestion} from '../assets/core.js';
 
 const all=[...VOCAB,...KANJI];
@@ -37,10 +38,40 @@ for(const [subject,bank] of [['vocab',VOCAB],['kanji',KANJI]]) for(const entry o
         assert.equal(q.options.filter(x=>valid.includes(normalize(x))).length,1,entry.word);
       }
     }
-    if(subject==='vocab'&&!hasKanji(entry)) assert(q.kind==='choice'&&q.id.endsWith('-meaning'),entry.word);
+    if(subject==='vocab'&&!hasKanji(entry) && !(type==='reading' && supportsN3WordPractice(entry))) {
+      assert(q.kind==='choice'&&q.id.endsWith('-meaning'),entry.word);
+    }
   }
 }
 console.log('PASS Generated question formats are valid; kana-only vocabulary never asks learners to copy its reading');
+
+const n3Words = VOCAB.filter(supportsN3WordPractice);
+assert(n3Words.some(entry=>entry.word==='影響'));
+assert(!n3Words.some(entry=>entry.word==='うっかり'));
+for (const entry of n3Words) {
+  const forms = N3_WORD_FORMS[entry.word];
+  const word = forms?.word || entry.word;
+  for (const type of ['reading','spelling']) {
+    const q=wordQuestion(entry,'vocab',type);
+    validateQuestion(q);
+    const spelling = type==='spelling';
+    const shown = spelling ? entry.reading : word;
+    assert.equal(q.id,entry.id+'-'+type);
+    assert.equal(q.kind,'choice');
+    assert.equal(q.answer,spelling ? word : entry.reading);
+    assert.equal(q.options.length,4);
+    assert.equal(new Set(q.options.map(normalize)).size,4);
+    assert(q.example.includes(word) && q.translation,entry.id);
+    assert(q.context.includes('【'+shown+'】') && q.prompt.includes(shown),entry.id);
+    assert(!q.context.includes(q.answer),`${q.id} reveals ${q.answer} in ${q.context}`);
+    const alternatives = spelling ? [word,...(forms?.alternatives||[])] :
+      [entry.reading,...(entry.acceptedReadings||[]),...(forms?.readings||[])];
+    assert.equal(q.options.filter(option=>alternatives.map(normalize).includes(normalize(option))).length,1,q.id);
+    const script = spelling ? /[\p{Script=Han}々]/u : /^[ぁ-ゖァ-ヺー]+$/u;
+    assert(q.options.every(option=>script.test(option)),q.id);
+  }
+}
+console.log('PASS N3 vocabulary offers both four-choice directions in context, with no answer or valid alternative leaked');
 
 const give=VOCAB.find(x=>x.word==='与える');
 for(let i=0;i<50;i++) {

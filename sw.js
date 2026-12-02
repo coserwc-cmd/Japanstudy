@@ -1,10 +1,10 @@
-const CACHE = 'hiyori-static-v8';
+const CACHE = 'hiyori-static-v9';
 const OFFICIAL_CACHE = 'hiyori-official-v1';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './assets/app.js', './assets/core.js', './assets/styles.css',
   './assets/word-data.js', './assets/grammar-data.js',
-  './assets/n3-vocab-nouns.js', './assets/n3-vocab-usage.js', './assets/n3-kanji.js',
+  './assets/n3-vocab-nouns.js', './assets/n3-vocab-usage.js', './assets/n3-word-forms.js', './assets/n3-kanji.js',
   './assets/grammar-n3-extra.js', './assets/grammar-basic-extra.js',
   './assets/practice-selection.js', './assets/word-questions.js',
   './assets/learned-n3.js', './assets/learned-n3-data.js',

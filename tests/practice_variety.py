@@ -61,19 +61,26 @@ def main():
             expect(action(page, 'confirm-backup')).to_be_visible()
             action(page, 'confirm-backup').click()
             navigate(page, 'practice')
-            expect(action(page, 'setup-words')).to_contain_text('已练 50 / 480 词条')
+            available = page.evaluate('''async () => {
+              const {VOCAB,KANJI}=await import('./assets/word-data.js');
+              const {supportsN3WordPractice}=await import('./assets/word-questions.js');
+              return VOCAB.filter(supportsN3WordPractice).length + KANJI.filter(q=>q.level==='N3').length;
+            }''')
+            expect(action(page, 'setup-words')).to_contain_text(f'已练 50 / {available} 词条')
             expect(action(page, 'setup-grammar')).to_contain_text('已练 20 / 100 题')
             checks.append('Old N3 records retain coverage instead of being reset by expansion')
 
-            first = begin(page, subject='vocab', style='input')
-            assert all(q['kind'] == 'input' and int(q['id'].split('-')[2]) > 30 for q in first)
+            first = begin(page, subject='vocab', style='spelling')
+            assert all(q['kind'] == 'choice' and q['id'].endswith('-spelling') and
+                       int(q['id'].split('-')[2]) > 30 for q in first)
             finish_practice(page)
-            second = begin(page, subject='vocab', style='choice')
+            second = begin(page, subject='vocab', style='reading')
+            assert all(q['id'].endswith('-reading') for q in second)
             assert not base_ids(first) & base_ids(second)
             finish_practice(page)
             page.reload()
             navigate(page, 'practice')
-            expect(action(page, 'setup-words')).to_contain_text('已练 70 / 480 词条')
+            expect(action(page, 'setup-words')).to_contain_text(f'已练 70 / {available} 词条')
             checks.append('Completed words stay covered across format switches and reload; second lesson has no repeats')
 
             first_kanji = begin(page, subject='kanji', style='input')
